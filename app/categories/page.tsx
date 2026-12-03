@@ -250,7 +250,11 @@ function CategoriesContent() {
       list.sort((a, b) => b.discountPercent - a.discountPercent);
     } else {
       // Default: popular
-      list.sort((a, b) => (b.rating || 0) * (b.reviewCount || 0) - (a.rating || 0) * (a.reviewCount || 0));
+      list.sort((a, b) => {
+        const scoreDiff = (b.popularityScore ?? 0) - (a.popularityScore ?? 0);
+        if (scoreDiff !== 0) return scoreDiff;
+        return a.name.localeCompare(b.name);
+      });
     }
 
     return list;

@@ -115,7 +115,7 @@ export function getCachedProducts(storeId?: string): Product[] | null {
   }
   if (typeof window !== 'undefined') {
     try {
-      const raw = sessionStorage.getItem(`kmart_cached_prods_${key}`);
+      const raw = sessionStorage.getItem(`kmart_cached_prods_v2_${key}`);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Date.now() - parsed.timestamp < CACHE_TTL_MS && Array.isArray(parsed.data) && parsed.data.length > 1000) {
@@ -134,7 +134,7 @@ export function setCachedProducts(storeId: string | undefined, data: Product[]) 
   memoryCache[key] = entry;
   if (typeof window !== 'undefined') {
     try {
-      sessionStorage.setItem(`kmart_cached_prods_${key}`, JSON.stringify(entry));
+      sessionStorage.setItem(`kmart_cached_prods_v2_${key}`, JSON.stringify(entry));
     } catch {}
   }
 }
@@ -144,7 +144,7 @@ export function clearProductCache(storeId?: string) {
     delete memoryCache[storeId];
     if (typeof window !== 'undefined') {
       try {
-        sessionStorage.removeItem(`kmart_cached_prods_${storeId}`);
+        sessionStorage.removeItem(`kmart_cached_prods_v2_${storeId}`);
       } catch {}
     }
   } else {
@@ -181,8 +181,69 @@ export function extractBrandFromName(name: string): string {
   return 'K MART';
 }
 
-export function mapDbProductToProduct(p: any, stockQty = 50): Product {
-  const cleanName = (p.name as string || '').replace(LEADING_PUNCT_REGEX, '').trim();
+const POPULAR_BRAND_REGEX = /\b(?:maggi|amul|tata|surf\s*excel|parle|britannia|colgate|dettol|dairy\s*milk|cadbury|fortune|saffola|kellogg|haldiram|nescafe|bru|lizol|harpic|vim|lifebuoy|dove|lux|pears|clinic\s*plus|pantene|garnier|dabur|patanjali|everest|mdh|kissan|oreo|good\s*day|lays|kurkure|red\s*label|taj\s*mahal|india\s*gate|daawat|whisper|stayfree|pampers|mamypoko|good\s*knight|ariel|tide|rin|wheel|nivea|vaseline|himalaya|horlicks|bournvita|sunfeast|yippee|knorr|mtr|maaza|frooti|coca\s*cola|pepsi|sprite|bisleri|kitkat|5\s*star|munch|gillette|santoor|cinthol|sunsilk|parachute|closeup|sensodyne|oral-b|comfort|vanish|odonil|mortein|colin|domex|scotch-brite|scotch\s*brite|freshwrapp|eno|hajmola)\b/i;
+const EVERYDAY_STAPLE_REGEX = /\b(?:salt|sugar|ghee|butter|milk|cheese|paneer|rice|basmati|atta|oil|dal|poha|tea|coffee|biscuit|biscuits|noodles|ketchup|jam|soap|shampoo|toothpaste|detergent|dishwash|handwash|chocolate)\b/i;
+const MESSY_OR_BULK_REGEX = /^(?:\s*[.•·]+)|\bbulk\b/i;
+
+function hasValidDbImage(imageUrl: string | null | undefined): boolean {
+  if (!imageUrl || typeof imageUrl !== 'string') return false;
+  const trimmed = imageUrl.trim();
+  return (
+    trimmed.length > 0 &&
+    trimmed.toLowerCase() !== 'null' &&
+    trimmed.toLowerCase() !== 'undefined' &&
+    !FORBIDDEN_FRUIT_VEG_IMAGE_IDS.some((badId) => trimmed.includes(badId))
+  );
+}
+
+export function computePopularityScore(
+  rawName: string,
+  imageUrl: string | null | undefined,
+  discountPercent: number,
+  stockQty: number,
+  salesCount = 0
+): number {
+  let score = 0;
+
+  // Real order volume dominates ranking whenever orders exist
+  score += salesCount * 1000;
+
+  // Prefer products with real catalog images
+  if (hasValidDbImage(imageUrl)) {
+    score += 500;
+  }
+
+  // Boost well-known FMCG brands and everyday grocery staples
+  if (POPULAR_BRAND_REGEX.test(rawName)) {
+    score += 300;
+  }
+  if (EVERYDAY_STAPLE_REGEX.test(rawName)) {
+    score += 120;
+  }
+
+  // Demote wholesale/bulk entries or items with leading punctuation
+  if (MESSY_OR_BULK_REGEX.test(rawName)) {
+    score -= 250;
+  }
+
+  // Retail signals: active discounts and healthy stock levels
+  score += Math.min(Math.max(0, discountPercent), 50) * 3;
+  score += Math.min(Math.max(0, stockQty), 100);
+
+  return score;
+}
+
+export function sortProductsByPopularity(products: Product[]): Product[] {
+  return [...products].sort((a, b) => {
+    const scoreDiff = (b.popularityScore ?? 0) - (a.popularityScore ?? 0);
+    if (scoreDiff !== 0) return scoreDiff;
+    return a.name.localeCompare(b.name);
+  });
+}
+
+export function mapDbProductToProduct(p: any, stockQty = 50, salesCount = 0): Product {
+  const rawName = (p.name as string || '');
+  const cleanName = rawName.replace(LEADING_PUNCT_REGEX, '').trim();
   const mrp = Number(p.mrp || 0);
   const sellingPrice = Number(p.selling_price || 0);
   const discountPercent =
@@ -204,6 +265,14 @@ export function mapDbProductToProduct(p: any, stockQty = 50): Product {
     ? rawBrand
     : extractBrandFromName(cleanName);
 
+  const popularityScore = computePopularityScore(
+    rawName,
+    p.image_url,
+    discountPercent,
+    stockQty,
+    salesCount
+  );
+
   return {
     id: p.id,
     sku: p.sku || undefined,
@@ -218,6 +287,8 @@ export function mapDbProductToProduct(p: any, stockQty = 50): Product {
     discountPercent,
     rating: 4.6,
     reviewCount: 78,
+    salesCount,
+    popularityScore,
     image: resolvedImg,
     inStock: stockQty > 0,
     stockCount: stockQty,
@@ -259,8 +330,7 @@ function mapInventoryRowsToProducts(allInventoryRows: any[]): Product[] {
     mapped.push(mapDbProductToProduct(p, stockQty));
   });
 
-  mapped.sort((a, b) => a.name.localeCompare(b.name));
-  return mapped;
+  return sortProductsByPopularity(mapped);
 }
 
 export const productService = {

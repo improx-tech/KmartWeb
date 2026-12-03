@@ -11,6 +11,8 @@ export interface Product {
   discountPercent: number;
   rating: number;
   reviewCount: number;
+  salesCount?: number;
+  popularityScore?: number;
   image: string;
   gallery?: string[];
   inStock: boolean;

@@ -1,10 +1,33 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { mapDbProductToProduct } from '@/services/products';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { mapDbProductToProduct, sortProductsByPopularity } from '@/services/products';
 
 export const dynamic = 'force-dynamic';
 
-function mapInventoryRowsToProducts(allInventoryRows: any[]) {
+async function fetchSalesCountMap(fallbackClient: ReturnType<typeof createClient>): Promise<Map<string, number>> {
+  const salesMap = new Map<string, number>();
+  try {
+    const client = createAdminClient() || fallbackClient;
+    const { data, error } = await client
+      .from('order_items')
+      .select('product_id, quantity, orders!inner(status)')
+      .not('orders.status', 'in', '("CANCELLED","FAILED","REFUNDED")')
+      .limit(5000);
+
+    if (!error && Array.isArray(data)) {
+      for (const row of data) {
+        if (!row.product_id) continue;
+        salesMap.set(row.product_id, (salesMap.get(row.product_id) || 0) + Number(row.quantity || 1));
+      }
+    }
+  } catch {
+    // Gracefully fallback to catalog-based popularity signals
+  }
+  return salesMap;
+}
+
+function mapInventoryRowsToProducts(allInventoryRows: any[], salesMap: Map<string, number>) {
   const productMap = new Map<string, { p: any; stockQty: number }>();
 
   for (const row of allInventoryRows) {
@@ -24,11 +47,10 @@ function mapInventoryRowsToProducts(allInventoryRows: any[]) {
   const mapped: any[] = [];
   productMap.forEach(({ p, stockQty }) => {
     if (stockQty < 5) return;
-    mapped.push(mapDbProductToProduct(p, stockQty));
+    mapped.push(mapDbProductToProduct(p, stockQty, salesMap.get(p.id) || 0));
   });
 
-  mapped.sort((a, b) => a.name.localeCompare(b.name));
-  return mapped;
+  return sortProductsByPopularity(mapped);
 }
 
 export async function GET(request: NextRequest) {
@@ -38,6 +60,7 @@ export async function GET(request: NextRequest) {
     const hasExplicitLimit = searchParams.has('limit');
 
     const supabase = createClient();
+    const salesMapPromise = fetchSalesCountMap(supabase);
 
     // ── Full Catalog Load: Fetch all concurrent chunks (all 8,798+ in-stock products) ──
     if (!hasExplicitLimit) {
@@ -92,7 +115,8 @@ export async function GET(request: NextRequest) {
           }
         }
 
-        const products = mapInventoryRowsToProducts(allRows);
+        const salesMap = await salesMapPromise;
+        const products = mapInventoryRowsToProducts(allRows, salesMap);
         return NextResponse.json(
           { success: true, count: products.length, products },
           {
@@ -142,7 +166,8 @@ export async function GET(request: NextRequest) {
     const { data: inventoryRows, error: invErr } = await query;
 
     if (!invErr && inventoryRows && inventoryRows.length > 0) {
-      const products = mapInventoryRowsToProducts(inventoryRows);
+      const salesMap = await salesMapPromise;
+      const products = mapInventoryRowsToProducts(inventoryRows, salesMap);
       return NextResponse.json(
         { success: true, count: products.length, products },
         {
@@ -171,25 +196,28 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ success: true, products: [] });
     }
 
-    const mappedDb = dbProducts
-      .map((p: any) => {
-        let stockQty = 50;
-        if (Array.isArray(p.inventory) && p.inventory.length > 0) {
-          if (storeId) {
-            const storeInv = p.inventory.find((inv: any) => inv.store_id === storeId);
-            stockQty = storeInv?.stock_quantity ?? 0;
-          } else {
-            stockQty = p.inventory.reduce(
-              (sum: number, inv: any) => sum + (inv.stock_quantity || 0),
-              0
-            );
+    const salesMap = await salesMapPromise;
+    const mappedDb = sortProductsByPopularity(
+      dbProducts
+        .map((p: any) => {
+          let stockQty = 50;
+          if (Array.isArray(p.inventory) && p.inventory.length > 0) {
+            if (storeId) {
+              const storeInv = p.inventory.find((inv: any) => inv.store_id === storeId);
+              stockQty = storeInv?.stock_quantity ?? 0;
+            } else {
+              stockQty = p.inventory.reduce(
+                (sum: number, inv: any) => sum + (inv.stock_quantity || 0),
+                0
+              );
+            }
+          } else if (p.inventory?.stock_quantity != null) {
+            stockQty = p.inventory.stock_quantity;
           }
-        } else if (p.inventory?.stock_quantity != null) {
-          stockQty = p.inventory.stock_quantity;
-        }
-        return mapDbProductToProduct(p, stockQty);
-      })
-      .filter((p: any) => (p.stockCount ?? 0) >= 5);
+          return mapDbProductToProduct(p, stockQty, salesMap.get(p.id) || 0);
+        })
+        .filter((p: any) => (p.stockCount ?? 0) >= 5)
+    );
 
     return NextResponse.json(
       { success: true, products: mappedDb },

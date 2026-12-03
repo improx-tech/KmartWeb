@@ -71,6 +71,12 @@ export default function HomePage() {
       result.sort((a, b) => b.price - a.price);
     } else if (sortBy === 'discount') {
       result.sort((a, b) => b.discountPercent - a.discountPercent);
+    } else {
+      result.sort((a, b) => {
+        const scoreDiff = (b.popularityScore ?? 0) - (a.popularityScore ?? 0);
+        if (scoreDiff !== 0) return scoreDiff;
+        return a.name.localeCompare(b.name);
+      });
     }
 
     return result;
