@@ -73,6 +73,8 @@ export default function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const isStaging = process.env.NEXT_PUBLIC_APP_ENV === 'staging';
+
   return (
     <html lang="en" className={jakarta.variable}>
       <head>
@@ -81,6 +83,11 @@ export default function RootLayout({
         <link rel="dns-prefetch" href="https://images.unsplash.com" />
       </head>
       <body className="min-h-screen flex flex-col antialiased bg-[#F8F9FA]">
+        {isStaging && (
+          <div className="bg-amber-500 text-white text-center text-xs font-bold py-1 px-3 tracking-wide z-50">
+            STAGING ENVIRONMENT — TEST ORDERS &amp; TEST PAYMENTS ONLY
+          </div>
+        )}
         <AppProvider>
           <Navbar />
           <div className="flex-1">
