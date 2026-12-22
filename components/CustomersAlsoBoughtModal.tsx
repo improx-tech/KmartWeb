@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { X, Plus, Minus, ShoppingBag, Sparkles } from 'lucide-react';
+import { X, Plus, Minus, ShoppingBag, Sparkles, Package } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { Product } from '../types';
 
@@ -32,22 +32,28 @@ function SuggestedItemCard({
     >
       {/* Product Image with smooth blur-up */}
       <div className="w-full aspect-square relative flex items-center justify-center mb-2 bg-[#F8F9FA] rounded-xl overflow-hidden">
-        {!isImageLoaded && (
-          <div className="absolute inset-0 animate-shimmer bg-gray-100 z-0" />
+        {imgSrc ? (
+          <>
+            {!isImageLoaded && (
+              <div className="absolute inset-0 animate-shimmer bg-gray-100 z-0" />
+            )}
+            <img
+              src={imgSrc}
+              alt={product.name}
+              className={`w-full h-full object-cover transform group-hover:scale-105 transition-all duration-500 ease-out z-1 ${
+                isImageLoaded ? 'opacity-100 scale-100' : 'opacity-0 scale-95'
+              }`}
+              loading="lazy"
+              onLoad={() => setIsImageLoaded(true)}
+              onError={() => {
+                setImgSrc('');
+                setIsImageLoaded(true);
+              }}
+            />
+          </>
+        ) : (
+          <Package className="w-10 h-10 text-gray-300" />
         )}
-        <img
-          src={imgSrc}
-          alt={product.name}
-          className={`w-full h-full object-cover transform group-hover:scale-105 transition-all duration-500 ease-out z-1 ${
-            isImageLoaded ? 'opacity-100 scale-100' : 'opacity-0 scale-95'
-          }`}
-          loading="lazy"
-          onLoad={() => setIsImageLoaded(true)}
-          onError={() => {
-            setImgSrc('https://images.unsplash.com/photo-1604719312566-8912e9227c6a?auto=format&fit=crop&w=600&q=80');
-            setIsImageLoaded(true);
-          }}
-        />
       </div>
 
       {/* Product Details */}

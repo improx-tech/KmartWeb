@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Heart, Plus, Minus, ShoppingBag } from 'lucide-react';
+import { Heart, Plus, Minus, ShoppingBag, Package } from 'lucide-react';
 import { Product } from '../types';
 import { useApp } from '../context/AppContext';
 
@@ -58,24 +58,33 @@ const ProductCardComponent: React.FC<ProductCardProps> = ({ product }) => {
         href={`/product/${product.id}`}
         className="w-full aspect-square relative flex items-center justify-center mb-2 cursor-pointer bg-[#F8F9FA] rounded-xl overflow-hidden group"
       >
-        {!isImageLoaded && (
-          <div className="absolute inset-0 animate-shimmer bg-gray-100 z-0" />
+        {imgSrc ? (
+          <>
+            {!isImageLoaded && (
+              <div className="absolute inset-0 animate-shimmer bg-gray-100 z-0" />
+            )}
+            <Image
+              src={imgSrc}
+              alt={product.name}
+              fill
+              sizes="(max-width: 640px) 50vw, (max-width: 768px) 33vw, (max-width: 1024px) 25vw, 20vw"
+              quality={70}
+              unoptimized={imgSrc.includes('cdn.shopify.com')}
+              decoding="async"
+              className={`object-cover transform group-hover:scale-105 transition-opacity duration-150 ease-out z-1 ${
+                isImageLoaded ? 'opacity-100' : 'opacity-0'
+              }`}
+              loading="lazy"
+              onLoad={() => setIsImageLoaded(true)}
+              onError={() => {
+                setImgSrc('');
+                setIsImageLoaded(true);
+              }}
+            />
+          </>
+        ) : (
+          <Package className="w-10 h-10 text-gray-300" />
         )}
-        <Image
-          src={imgSrc}
-          alt={product.name}
-          fill
-          sizes="(max-width: 640px) 50vw, (max-width: 768px) 33vw, (max-width: 1024px) 25vw, 20vw"
-          className={`object-cover transform group-hover:scale-105 transition-all duration-500 ease-out z-1 ${
-            isImageLoaded ? 'opacity-100 scale-100' : 'opacity-0 scale-95'
-          }`}
-          loading="lazy"
-          onLoad={() => setIsImageLoaded(true)}
-          onError={() => {
-            setImgSrc('https://images.unsplash.com/photo-1604719312566-8912e9227c6a?auto=format&fit=crop&w=600&q=80');
-            setIsImageLoaded(true);
-          }}
-        />
       </Link>
 
       {/* Product Details */}

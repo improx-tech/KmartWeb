@@ -9,7 +9,8 @@ import {
   Truck, 
   ShieldCheck, 
   ShoppingCart, 
-  Check
+  Check,
+  Package
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { productService } from '../services/products';
@@ -105,11 +106,15 @@ export const ProductDetailsModal: React.FC = () => {
                 <Heart className={`w-5 h-5 ${isWishlisted ? 'fill-[#E11A22] text-[#E11A22]' : ''}`} />
               </button>
 
-              <img
-                src={gallery[activeImgIdx] || product.image}
-                alt={product.name}
-                className="max-h-full max-w-full object-contain"
-              />
+              {gallery[activeImgIdx] || product.image ? (
+                <img
+                  src={gallery[activeImgIdx] || product.image}
+                  alt={product.name}
+                  className="max-h-full max-w-full object-contain"
+                />
+              ) : (
+                <Package className="w-16 h-16 text-gray-300" />
+              )}
             </div>
 
             {/* Thumbnail Row */}

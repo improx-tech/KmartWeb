@@ -128,7 +128,7 @@ const CategoryPillsComponent: React.FC = () => {
           </span>
         </button>
 
-        {categories.map((cat) => {
+        {categories.map((cat, idx) => {
           const isSelected = selectedCategory === cat.slug;
           const imgSrc = cat.image || cat.icon || 'https://images.unsplash.com/photo-1604719312566-8912e9227c6a?auto=format&fit=crop&w=300&q=80';
 
@@ -153,8 +153,9 @@ const CategoryPillsComponent: React.FC = () => {
                     alt={cat.name}
                     fill
                     sizes="(max-width: 640px) 80px, 96px"
+                    quality={70}
                     className="object-cover transform group-hover:scale-110 transition-transform duration-300"
-                    loading="lazy"
+                    loading={idx < 6 ? 'eager' : 'lazy'}
                   />
                 </div>
               </div>

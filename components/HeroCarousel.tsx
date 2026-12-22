@@ -126,16 +126,18 @@ export const HeroCarousel: React.FC = () => {
               src={slide.image}
               alt={slide.alt}
               fill
+              sizes="(max-width: 1440px) 100vw, 1440px"
+              quality={80}
               priority={i === 0}
-              unoptimized
               className="hidden md:block object-cover object-center transform group-hover:scale-[1.01] transition-transform duration-700"
             />
             <Image
               src={slide.mobileImage}
               alt={slide.alt}
               fill
+              sizes="100vw"
+              quality={75}
               priority={i === 0}
-              unoptimized
               className="block md:hidden object-cover object-center transform group-hover:scale-[1.01] transition-transform duration-700"
             />
           </div>

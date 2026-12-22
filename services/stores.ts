@@ -26,10 +26,8 @@ export function calculateDistanceKm(
   return earthRadiusKm * c;
 }
 
-// Temporarily disabled store IDs (can be re-enabled later)
-export const DISABLED_STORE_IDS: string[] = [
-  'f524383f-c351-41a3-a98d-6fb139e832a7', // Store 2 (Camp / East) - temporarily disabled
-];
+// Temporarily disabled store IDs (empty — all configured stores are active)
+export const DISABLED_STORE_IDS: string[] = [];
 
 export const DEFAULT_STORES: DbStore[] = [
   {
@@ -45,12 +43,12 @@ export const DEFAULT_STORES: DbStore[] = [
   {
     id: 'f524383f-c351-41a3-a98d-6fb139e832a7',
     name: 'K MART - Store 2 (Camp / East)',
-    address: 'Station / Camp Road, Pune, Maharashtra 411001',
+    address: 'Kmart, Mahalaxmi Icon, Tandulwadi Rd, near Satav chowk, Surynagari, Baramati, Maharashtra 413102',
     latitude: 18.5300,
     longitude: 73.8700,
     service_radius_km: 5,
     gofrugal_account_id: 'STORE2',
-    active: false, // Temporarily disabled - reactivate later
+    active: true,
   },
 ];
 
@@ -107,13 +105,21 @@ export const storeService = {
         );
       }
 
-      // Filter out any temporarily disabled stores and ensure 5km delivery radius if not set
+      // Filter out any temporarily disabled stores and ensure 5km delivery radius if not set.
+      // If a store's address in Supabase is still a placeholder (empty or "TEMP ADDRESS..."),
+      // temporarily use the matching fallback address from DEFAULT_STORES until updated in Supabase.
       const activeStores = data
         .filter((store) => store.active !== false && !DISABLED_STORE_IDS.includes(store.id))
-        .map((store) => ({
-          ...store,
-          service_radius_km: store.service_radius_km || 5,
-        }));
+        .map((store) => {
+          const fallback = DEFAULT_STORES.find((d) => d.id === store.id);
+          const dbAddress = (store.address || '').trim();
+          const isTempAddress = !dbAddress || /^temp\s*address/i.test(dbAddress);
+          return {
+            ...store,
+            address: isTempAddress && fallback ? fallback.address : store.address,
+            service_radius_km: store.service_radius_km || 5,
+          };
+        });
 
       if (activeStores.length === 0) {
         return DEFAULT_STORES.filter(

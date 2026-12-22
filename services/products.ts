@@ -1,30 +1,6 @@
 import { supabase } from '../lib/supabase/client';
 import { Product } from '../types';
 
-const PRODUCT_IMAGE_FALLBACKS: { keywords: string[]; url: string }[] = [
-  { keywords: ['surf', 'surf excel', 'detergent', 'matic', 'bar', 'soap', 'clean'], url: 'https://images.unsplash.com/photo-1610557892470-55d9e80c0bce?auto=format&fit=crop&w=600&q=80' },
-  { keywords: ['salt', 'tata salt', 'tata', 'moong', 'dal', 'pulses', 'grain'], url: 'https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=600&q=80' },
-  { keywords: ['handwash', 'lifebuoy', 'shampoo'], url: 'https://images.unsplash.com/photo-1556228720-195a672e8a03?auto=format&fit=crop&w=600&q=80' },
-  { keywords: ['maggi', 'noodle', 'noodles', 'pasta', 'parle', 'biscuit', 'biscuits', 'cookie'], url: 'https://images.unsplash.com/photo-1558961363-fa8fdf82db35?auto=format&fit=crop&w=600&q=80' },
-  { keywords: ['saffola', 'oil', 'cooking'], url: 'https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?auto=format&fit=crop&w=600&q=80' },
-  { keywords: ['rin', 'cleaner', 'scrub'], url: 'https://images.unsplash.com/photo-1583947215259-38e31be8751f?auto=format&fit=crop&w=600&q=80' },
-  { keywords: ['tea', 'tata tea', 'chai'], url: 'https://images.unsplash.com/photo-1576092768241-dec231879fc3?auto=format&fit=crop&w=600&q=80' },
-  { keywords: ['camphor', 'pooja', 'puja', 'agarbatti', 'dhoop', 'kapoor', 'diya', 'samagri', 'havan', 'kumkum', 'chandan', 'rangoli', 'tablets'], url: 'https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?auto=format&fit=crop&w=600&q=80' },
-  { keywords: ['vim', 'dishwash'], url: 'https://images.unsplash.com/photo-1585421514738-01798e348b17?auto=format&fit=crop&w=600&q=80' },
-  { keywords: ['fevicol', 'adhesive', 'glue'], url: 'https://images.unsplash.com/photo-1583485088034-697b5bc54ccd?auto=format&fit=crop&w=600&q=80' },
-  { keywords: ['foil', 'aluminium', 'freshwrapp'], url: 'https://images.unsplash.com/photo-1584992236310-6edddc08acff?auto=format&fit=crop&w=600&q=80' },
-  { keywords: ['scotch', 'brite', 'scrub'], url: 'https://images.unsplash.com/photo-1583947215259-38e31be8751f?auto=format&fit=crop&w=600&q=80' },
-  { keywords: ['good knight', 'mosquito', 'refill'], url: 'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=600&q=80' },
-  { keywords: ['diaper', 'mamypoko', 'pants'], url: 'https://images.unsplash.com/photo-1519689680058-324335c77eba?auto=format&fit=crop&w=600&q=80' },
-  { keywords: ['rice', 'basmati', 'india gate'], url: 'https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=600&q=80' },
-  { keywords: ['atta', 'aashirvaad', 'flour', 'wheat'], url: 'https://images.unsplash.com/photo-1586444248902-2f64eddc13df?auto=format&fit=crop&w=600&q=80' },
-  { keywords: ['corn flakes', 'kellogg'], url: 'https://images.unsplash.com/photo-1521483451569-e33803c0330c?auto=format&fit=crop&w=600&q=80' },
-  { keywords: ['milk', 'dairy', 'amul'], url: 'https://images.unsplash.com/photo-1550583724-b2692b85b150?auto=format&fit=crop&w=600&q=80' },
-  { keywords: ['colgate', 'toothpaste', 'oral', 'brush'], url: 'https://images.unsplash.com/photo-1556228720-195a672e8a03?auto=format&fit=crop&w=600&q=80' },
-];
-
-const GENERIC_FALLBACK = 'https://images.unsplash.com/photo-1604719312566-8912e9227c6a?auto=format&fit=crop&w=600&q=80';
-
 // Blacklisted IDs of images containing fruits or vegetables
 const FORBIDDEN_FRUIT_VEG_IMAGE_IDS = [
   'photo-1542838132-92c53300491e', // Vegetable display racks
@@ -39,8 +15,8 @@ const FORBIDDEN_FRUIT_VEG_IMAGE_IDS = [
   'photo-1618512496248-a07fe83aa8cb', // Onions
 ];
 
-export function resolveImage(productName: string, imageUrl: string | null | undefined): string {
-  // 1. If database provides a valid image URL, prioritize and return it directly
+export function resolveImage(_productName: string, imageUrl: string | null | undefined): string {
+  // Only return a valid database image URL; no predefined fallback product images.
   if (imageUrl && typeof imageUrl === 'string') {
     let trimmed = imageUrl.trim();
     if (trimmed.startsWith('//')) {
@@ -52,20 +28,15 @@ export function resolveImage(productName: string, imageUrl: string | null | unde
       trimmed.toLowerCase() !== 'undefined' &&
       !FORBIDDEN_FRUIT_VEG_IMAGE_IDS.some((badId) => trimmed.includes(badId))
     ) {
+      // Request a 480px resized image directly from Shopify CDN to avoid downloading multi-MB originals
+      if (trimmed.includes('cdn.shopify.com') && !/[?&]width=/.test(trimmed)) {
+        trimmed += (trimmed.includes('?') ? '&' : '?') + 'width=480';
+      }
       return trimmed;
     }
   }
 
-  // 2. Only if DB has no image, fallback to keyword matching based on product name
-  const lower = (productName || '').toLowerCase();
-  for (const entry of PRODUCT_IMAGE_FALLBACKS) {
-    if (entry.keywords.some((kw) => lower.includes(kw))) {
-      return entry.url;
-    }
-  }
-
-  // 3. Final generic fallback
-  return GENERIC_FALLBACK;
+  return '';
 }
 
 export function categoryNameToSlug(name: string): string {

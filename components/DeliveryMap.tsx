@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 import { reverseGeocode } from "../lib/geolocation";
 
-// 2 Pune K MART store hubs (Store 2 temporarily disabled)
+// 2 K MART store hubs (Store 1 & Store 2 active)
 export const KMART_STORES = [
   {
     id: "458cbfde-68fd-4e71-86c7-a12a4cecad4d",
@@ -38,11 +38,11 @@ export const KMART_STORES = [
   {
     id: "f524383f-c351-41a3-a98d-6fb139e832a7",
     name: "Store 2 • Camp / East",
-    address: "Station / Camp Road, Pune, Maharashtra 411001",
+    address: "Kmart, Mahalaxmi Icon, Tandulwadi Rd, near Satav chowk, Surynagari, Baramati, Maharashtra 413102",
     lat: 18.5300,
     lng: 73.8700,
     serviceRadiusKm: 5.0,
-    active: false, // Temporarily disabled - reactivate later
+    active: true,
   },
 ];
 
