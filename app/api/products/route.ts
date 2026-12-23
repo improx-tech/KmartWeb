@@ -104,32 +104,46 @@ export async function GET(request: NextRequest) {
       // Step 1: Initial batch
       const { data: firstBatch, error: firstErr } = await buildChunkQuery(0);
 
-      if (!firstErr && firstBatch && firstBatch.length > 0) {
-        let allRows: any[] = [...firstBatch];
+        if (!firstErr && firstBatch) {
+          if (firstBatch.length > 0) {
+            let allRows: any[] = [...firstBatch];
 
-        // Step 2: Concurrently fetch all remaining offsets (up to 10k rows)
-        if (firstBatch.length === chunkSize) {
-          const remainingOffsets = [1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000];
-          const results = await Promise.all(remainingOffsets.map(buildChunkQuery));
+            // Step 2: Concurrently fetch all remaining offsets (up to 10k rows)
+            if (firstBatch.length === chunkSize) {
+              const remainingOffsets = [1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000];
+              const results = await Promise.all(remainingOffsets.map(buildChunkQuery));
 
-          for (const res of results) {
-            if (res.data && res.data.length > 0) {
-              allRows.push(...res.data);
+              for (const res of results) {
+                if (res.data && res.data.length > 0) {
+                  allRows.push(...res.data);
+                }
+              }
             }
+
+            const salesMap = await salesMapPromise;
+            const products = mapInventoryRowsToProducts(allRows, salesMap);
+            return NextResponse.json(
+              { success: true, count: products.length, products },
+              {
+                headers: {
+                  'Cache-Control': 'public, s-maxage=180, stale-while-revalidate=600',
+                },
+              }
+            );
+          }
+
+          // If a specific store was requested and it has 0 matching inventory rows, return empty
+          if (storeId) {
+            return NextResponse.json(
+              { success: true, count: 0, products: [] },
+              {
+                headers: {
+                  'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+                },
+              }
+            );
           }
         }
-
-        const salesMap = await salesMapPromise;
-        const products = mapInventoryRowsToProducts(allRows, salesMap);
-        return NextResponse.json(
-          { success: true, count: products.length, products },
-          {
-            headers: {
-              'Cache-Control': 'public, s-maxage=180, stale-while-revalidate=600',
-            },
-          }
-        );
-      }
     }
 
     // ── Paginated / Partial Load ──
@@ -171,17 +185,30 @@ export async function GET(request: NextRequest) {
 
     const { data: inventoryRows, error: invErr } = await query;
 
-    if (!invErr && inventoryRows && inventoryRows.length > 0) {
-      const salesMap = await salesMapPromise;
-      const products = mapInventoryRowsToProducts(inventoryRows, salesMap);
-      return NextResponse.json(
-        { success: true, count: products.length, products },
-        {
-          headers: {
-            'Cache-Control': 'public, s-maxage=120, stale-while-revalidate=600',
-          },
-        }
-      );
+    if (!invErr && inventoryRows) {
+      if (inventoryRows.length > 0) {
+        const salesMap = await salesMapPromise;
+        const products = mapInventoryRowsToProducts(inventoryRows, salesMap);
+        return NextResponse.json(
+          { success: true, count: products.length, products },
+          {
+            headers: {
+              'Cache-Control': 'public, s-maxage=120, stale-while-revalidate=600',
+            },
+          }
+        );
+      }
+      // If a specific store was requested and it has 0 matching inventory rows, return empty (do not leak other stores' products)
+      if (storeId) {
+        return NextResponse.json(
+          { success: true, count: 0, products: [] },
+          {
+            headers: {
+              'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+            },
+          }
+        );
+      }
     }
 
     // Fallback if no inventory rows

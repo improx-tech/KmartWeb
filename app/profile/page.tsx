@@ -542,6 +542,12 @@ export default function ProfilePage() {
     e.preventDefault();
     setSaveError("");
     setSaveSuccess(false);
+
+    if (name.trim().length < 2 || !/^[A-Za-z\s]+$/.test(name.trim())) {
+      setSaveError("Full name must be at least 2 characters and contain only letters.");
+      return;
+    }
+
     setIsSaving(true);
 
     try {
@@ -602,8 +608,31 @@ export default function ProfilePage() {
 
   const handleCreateAddress = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newLine1.trim() || !newFullName.trim() || !newPhone.trim() || !newPincode.trim()) {
-      alert("Please fill in all mandatory address fields.");
+    const cleanName = newFullName.trim();
+    const cleanPhoneDigits = newPhone.replace(/\D/g, "").slice(-10);
+    const cleanLine1 = newLine1.trim();
+    const cleanCity = newCity.trim();
+    const cleanState = newState.trim();
+    const cleanPincode = newPincode.replace(/\D/g, "");
+
+    if (cleanName.length < 2 || !/^[A-Za-z\s]+$/.test(cleanName)) {
+      alert("Contact name must be at least 2 characters and contain only letters.");
+      return;
+    }
+    if (!/^\d{10}$/.test(cleanPhoneDigits)) {
+      alert("Please enter a valid 10-digit mobile number.");
+      return;
+    }
+    if (cleanLine1.length < 4) {
+      alert("Address line must be at least 4 characters.");
+      return;
+    }
+    if (cleanCity.length < 2 || cleanState.length < 2) {
+      alert("Please enter a valid city and state.");
+      return;
+    }
+    if (!/^\d{6}$/.test(cleanPincode)) {
+      alert("Please enter a valid 6-digit pincode.");
       return;
     }
 
@@ -611,13 +640,13 @@ export default function ProfilePage() {
     try {
       await addAddress({
         label: newLabel,
-        fullName: newFullName.trim(),
-        phone: newPhone.startsWith("+91") ? newPhone : `+91${newPhone.replace(/\D/g, "")}`,
-        line1: newLine1.trim(),
+        fullName: cleanName,
+        phone: `+91${cleanPhoneDigits}`,
+        line1: cleanLine1,
         line2: newLine2.trim() || undefined,
-        city: newCity.trim(),
-        state: newState.trim(),
-        pincode: newPincode.trim(),
+        city: cleanCity,
+        state: cleanState,
+        pincode: cleanPincode,
         latitude: 18.5204,
         longitude: 73.8567,
         isDefault: newIsDefault,
@@ -915,8 +944,11 @@ export default function ProfilePage() {
                       <input
                         type="text"
                         required
+                        minLength={2}
+                        maxLength={80}
+                        pattern="[A-Za-z\s]{2,80}"
                         value={name}
-                        onChange={(e) => setName(e.target.value)}
+                        onChange={(e) => setName(e.target.value.replace(/[^a-zA-Z\s]/g, ""))}
                         placeholder="e.g. Ramesh Patil"
                         className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-900 focus:bg-white focus:border-[#0A2540] outline-none transition-all"
                       />
@@ -1475,8 +1507,11 @@ export default function ProfilePage() {
                   <input
                     type="text"
                     required
+                    minLength={2}
+                    maxLength={80}
+                    pattern="[A-Za-z\s]{2,80}"
                     value={newFullName}
-                    onChange={(e) => setNewFullName(e.target.value)}
+                    onChange={(e) => setNewFullName(e.target.value.replace(/[^a-zA-Z\s]/g, ""))}
                     placeholder="e.g. Ramesh Patil"
                     className="w-full px-3.5 py-2 rounded-xl bg-gray-50 border border-gray-200 text-xs focus:bg-white focus:border-[#0A2540] outline-none"
                   />
@@ -1488,8 +1523,10 @@ export default function ProfilePage() {
                   <input
                     type="tel"
                     required
-                    value={newPhone}
-                    onChange={(e) => setNewPhone(e.target.value)}
+                    maxLength={10}
+                    pattern="[0-9]{10}"
+                    value={newPhone.replace(/\D/g, "").slice(-10)}
+                    onChange={(e) => setNewPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
                     placeholder="10-digit number"
                     className="w-full px-3.5 py-2 rounded-xl bg-gray-50 border border-gray-200 text-xs focus:bg-white focus:border-[#0A2540] outline-none"
                   />
@@ -1504,6 +1541,8 @@ export default function ProfilePage() {
                 <input
                   type="text"
                   required
+                  minLength={4}
+                  maxLength={160}
                   value={newLine1}
                   onChange={(e) => setNewLine1(e.target.value)}
                   placeholder="e.g. Flat 402, Green Meadows, MG Road"
@@ -1518,6 +1557,7 @@ export default function ProfilePage() {
                 </label>
                 <input
                   type="text"
+                  maxLength={120}
                   value={newLine2}
                   onChange={(e) => setNewLine2(e.target.value)}
                   placeholder="e.g. Near City Garden"
@@ -1532,6 +1572,8 @@ export default function ProfilePage() {
                   <input
                     type="text"
                     required
+                    minLength={2}
+                    maxLength={60}
                     value={newCity}
                     onChange={(e) => setNewCity(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 text-xs focus:bg-white outline-none"
@@ -1542,6 +1584,8 @@ export default function ProfilePage() {
                   <input
                     type="text"
                     required
+                    minLength={2}
+                    maxLength={60}
                     value={newState}
                     onChange={(e) => setNewState(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 text-xs focus:bg-white outline-none"
@@ -1551,9 +1595,12 @@ export default function ProfilePage() {
                   <label className="block text-xs font-bold text-gray-700 mb-1">Pincode</label>
                   <input
                     type="text"
+                    inputMode="numeric"
                     required
+                    maxLength={6}
+                    pattern="[0-9]{6}"
                     value={newPincode}
-                    onChange={(e) => setNewPincode(e.target.value)}
+                    onChange={(e) => setNewPincode(e.target.value.replace(/\D/g, "").slice(0, 6))}
                     className="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 text-xs focus:bg-white outline-none"
                   />
                 </div>

@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Package, Truck, CheckCircle2, Clock, X, ChevronRight, Bell } from 'lucide-react';
+import { Package, Truck, CheckCircle2, Clock, X, ChevronRight, Bell, AlertTriangle, CreditCard } from 'lucide-react';
 
 export interface InAppNotification {
   id: string;
@@ -98,7 +98,17 @@ export const OrderNotificationToast: React.FC = () => {
   let badgeBg = 'bg-blue-50 text-blue-700 border-blue-200';
   let iconBg = 'bg-blue-600 text-white';
 
-  if (status.includes('PACKED')) {
+  if (status.includes('PAYMENT_FAILED') || status.includes('CANCELLED') || status === 'FAILED') {
+    IconComponent = AlertTriangle;
+    borderColor = 'border-red-500';
+    badgeBg = 'bg-red-50 text-red-700 border-red-200';
+    iconBg = 'bg-red-600 text-white';
+  } else if (status.includes('PAYMENT_SUCCESS')) {
+    IconComponent = CreditCard;
+    borderColor = 'border-emerald-500';
+    badgeBg = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+    iconBg = 'bg-emerald-600 text-white';
+  } else if (status.includes('PACKED') || status.includes('READY_FOR_PICKUP')) {
     IconComponent = Package;
     borderColor = 'border-indigo-500';
     badgeBg = 'bg-indigo-50 text-indigo-700 border-indigo-200';

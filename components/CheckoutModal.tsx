@@ -10,7 +10,11 @@ import { customerService } from '../services/customers';
 import { supabase } from '../lib/supabase/client';
 import confetti from 'canvas-confetti';
 import { DeliverySlotItem, Order } from '../types';
-import { sendOrderConfirmedNotification } from '../services/pushNotification';
+import {
+  sendOrderConfirmedNotification,
+  sendPaymentSuccessNotification,
+  sendPaymentFailedNotification,
+} from '../services/pushNotification';
 
 export const CheckoutModal: React.FC = () => {
   const router = useRouter();
@@ -355,7 +359,7 @@ export const CheckoutModal: React.FC = () => {
             s.onerror = () => reject(new Error('Failed to load Razorpay'));
             document.body.appendChild(s);
           });
-          new (window as any).Razorpay({
+          const rzp = new (window as any).Razorpay({
             key: data.razorpayKeyId,
             order_id: data.razorpayOrderId,
             amount: Math.round(data.order.total * 100),
@@ -368,7 +372,10 @@ export const CheckoutModal: React.FC = () => {
               email: user.email || '',
             },
             theme: { color: '#E11A22' },
-            modal: { confirm_close: true, ondismiss: () => setIsPlacing(false) },
+            modal: {
+              confirm_close: true,
+              ondismiss: () => setIsPlacing(false),
+            },
             handler: (res: any) => {
               try { confetti({ particleCount: 120, spread: 80, origin: { y: 0.6 } }); } catch {}
               const paidOrder: Order = {
@@ -376,12 +383,20 @@ export const CheckoutModal: React.FC = () => {
                 paymentId: res?.razorpay_payment_id || undefined,
               };
               addOrder(paidOrder);
+              sendPaymentSuccessNotification(paidOrder, paidOrder.totalAmount, paidOrder.paymentId).catch(() => {});
               sendOrderConfirmedNotification(paidOrder).catch(() => {});
               clearCart();
               setIsCheckoutOpen(false);
               setIsPlacing(false);
             },
-          }).open();
+          });
+          rzp.on?.('payment.failed', (failRes: any) => {
+            const reason = failRes?.error?.description || failRes?.error?.reason || 'Transaction declined';
+            setCheckoutError(`Payment failed: ${reason}`);
+            sendPaymentFailedNotification(newOrder, reason).catch(() => {});
+            setIsPlacing(false);
+          });
+          rzp.open();
           return;
         }
         } catch (callErr: any) {

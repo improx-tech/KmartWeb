@@ -6,15 +6,18 @@ import { useApp } from '../context/AppContext';
 import { HeroCarousel } from '../components/HeroCarousel';
 import { CategoryPills } from '../components/CategoryPills';
 import { ProductCard } from '../components/ProductCard';
-import { ProductCardSkeleton } from '../components/ProductCardSkeleton';
+import { ProductCardSkeleton, DealCardSkeleton } from '../components/ProductCardSkeleton';
 import { TrustBadges } from '../components/TrustBadges';
-import { StoreOffersSection } from '../components/StoreOffersSection';
 import { FreeDeliveryBanner } from '../components/FreeDeliveryBanner';
 import { TopDealsSection } from '../components/TopDealsSection';
+import { PreviousOrdersSection } from '../components/PreviousOrdersSection';
+import { FrequentlyBoughtSection } from '../components/FrequentlyBoughtSection';
 import { ScrollToTop } from '../components/ScrollToTop';
-import { ChevronDown, X, Loader2, ArrowUp } from 'lucide-react';
+import Link from 'next/link';
+import { ChevronDown, X, Loader2, ArrowUp, Flame, ArrowRight } from 'lucide-react';
 
 const PRODUCTS_PER_SESSION = 15;
+const POPULAR_PRODUCTS_LIMIT = 10;
 const POOJA_REGEX = /(?:pooja|puja|agarbatti|dhoop|camphor|kapoor|diya|samagri|havan|kumkum|rangoli|chandan|akhand vat|devpooja|khapus)/i;
 
 export default function HomePage() {
@@ -27,7 +30,7 @@ export default function HomePage() {
     isLoadingProducts
   } = useApp();
 
-  const [sortBy, setSortBy] = useState('popular');
+  const [sortBy, setSortBy] = useState('az');
   const [visibleCount, setVisibleCount] = useState(PRODUCTS_PER_SESSION);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const loadMoreRef = useRef<HTMLDivElement>(null);
@@ -70,17 +73,30 @@ export default function HomePage() {
       return matchesQuery;
     });
 
-    if (sortBy === 'price-low') {
+    if (sortBy === 'az') {
+      result.sort((a, b) => a.name.localeCompare(b.name));
+    } else if (sortBy === 'price-low') {
       result.sort((a, b) => a.price - b.price);
     } else if (sortBy === 'price-high') {
       result.sort((a, b) => b.price - a.price);
     } else if (sortBy === 'discount') {
       result.sort((a, b) => b.discountPercent - a.discountPercent);
+    } else {
+      result.sort((a, b) => {
+        const scoreDiff = (b.popularityScore ?? 0) - (a.popularityScore ?? 0);
+        if (scoreDiff !== 0) return scoreDiff;
+        return a.name.localeCompare(b.name);
+      });
     }
-    // Note: 'popular' is already pre-sorted by popularityScore from the API/service
 
     return result;
   }, [products, selectedCategory, searchQuery, sortBy]);
+
+  const popularProducts = useMemo(() => {
+    return [...products]
+      .sort((a, b) => (b.popularityScore ?? 0) - (a.popularityScore ?? 0))
+      .slice(0, POPULAR_PRODUCTS_LIMIT);
+  }, [products]);
 
   const displayedProducts = filteredProducts.slice(0, visibleCount);
   const hasMore = visibleCount < filteredProducts.length;
@@ -119,9 +135,6 @@ export default function HomePage() {
       {/* 1. Hero Banner Carousel */}
       <HeroCarousel />
 
-      {/* 3. Offers from Nearby Stores */}
-      <StoreOffersSection />
-
       {/* 4. Free Delivery Banner */}
       <FreeDeliveryBanner />
 
@@ -131,13 +144,56 @@ export default function HomePage() {
       {/* 6. Shop by Category (circular avatars) */}
       <CategoryPills />
 
-      {/* 7. Popular Products */}
+      {/* 6b. Previous Orders (only shown to returning customers with past orders) */}
+      {selectedCategory === 'all' && !searchQuery.trim() && <PreviousOrdersSection />}
+
+      {/* 6c. Frequently Bought (Top purchased items across store) */}
+      {selectedCategory === 'all' && !searchQuery.trim() && <FrequentlyBoughtSection />}
+
+      {/* 7. Popular Products (Top Picks) */}
+      {selectedCategory === 'all' && !searchQuery.trim() && (
+        <section id="popular-products-section" className="pt-2">
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2">
+              <Flame className="w-5 h-5 text-[#E11A22]" />
+              <h2 className="text-xl sm:text-2xl font-bold text-[#0A2540] tracking-tight">
+                Popular Products
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const elem = document.getElementById('products-section');
+                if (elem) elem.scrollIntoView({ behavior: 'smooth' });
+              }}
+              className="text-xs font-bold text-[#E11A22] hover:underline inline-flex items-center gap-1 cursor-pointer"
+            >
+              <span>View All Products</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="flex gap-3 sm:gap-4 overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden pb-2">
+            {isLoadingProducts && products.length === 0
+              ? Array.from({ length: 6 }).map((_, idx) => (
+                  <DealCardSkeleton key={`pop-skeleton-${idx}`} />
+                ))
+              : popularProducts.map((product) => (
+                  <div key={`pop-${product.id}`} className="shrink-0 w-44 sm:w-48 flex [&>*]:w-full">
+                    <ProductCard product={product} />
+                  </div>
+                ))}
+          </div>
+        </section>
+      )}
+
+      {/* 8. All Products */}
       <section id="products-section" className="pt-2">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2.5 sm:gap-3">
             <h2 className="text-xl sm:text-2xl font-bold text-[#0A2540] tracking-tight">
               {selectedCategory === 'all' 
-                ? 'Popular Products' 
+                ? 'All Products' 
                 : activeCategoryName}
             </h2>
             {selectedCategory !== 'all' && (
@@ -163,6 +219,7 @@ export default function HomePage() {
                 onChange={(e) => setSortBy(e.target.value)}
                 className="appearance-none bg-white border border-gray-200 text-xs text-gray-700 py-1.5 pl-3 pr-7 rounded-lg font-medium cursor-pointer focus:outline-none focus:border-gray-400"
               >
+                <option value="az">Alphabetical (A–Z)</option>
                 <option value="popular">Popular</option>
                 <option value="price-low">Price: Low to High</option>
                 <option value="price-high">Price: High to Low</option>

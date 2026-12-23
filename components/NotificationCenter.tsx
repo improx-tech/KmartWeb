@@ -43,9 +43,35 @@ const STATUS_META: Record<string, { icon: React.ReactNode; color: string; bg: st
     color: 'text-emerald-600',
     bg: 'bg-emerald-100',
   },
+  'CANCELLED': {
+    icon: <X className="w-3.5 h-3.5" />,
+    color: 'text-red-600',
+    bg: 'bg-red-100',
+  },
+  'FAILED': {
+    icon: <ShieldAlert className="w-3.5 h-3.5" />,
+    color: 'text-red-600',
+    bg: 'bg-red-100',
+  },
+  'REFUNDED': {
+    icon: <CheckCircle className="w-3.5 h-3.5" />,
+    color: 'text-emerald-600',
+    bg: 'bg-emerald-100',
+  },
 };
 
 function getStatusMeta(status: string) {
+  const norm = (status || '').toUpperCase().replace(/[\s-]+/g, '_');
+  if (norm === 'ORDER_CONFIRMED' || norm === 'CONFIRMED' || norm === 'CREATED') return STATUS_META['Order Confirmed'];
+  if (norm === 'PACKED') return STATUS_META['Packed'];
+  if (norm === 'OUT_FOR_DELIVERY' || norm === 'DELIVERY_ASSIGNED') return STATUS_META['Out for Delivery'];
+  if (norm === 'READY_FOR_PICKUP') return STATUS_META['Ready for Pickup'];
+  if (norm === 'PICKED_UP') return STATUS_META['Picked Up'];
+  if (norm === 'DELIVERED') return STATUS_META['Delivered'];
+  if (norm === 'CANCELLED') return STATUS_META['CANCELLED'];
+  if (norm === 'FAILED') return STATUS_META['FAILED'];
+  if (norm === 'REFUNDED' || norm === 'REFUND_PENDING') return STATUS_META['REFUNDED'];
+
   return (
     STATUS_META[status] ?? {
       icon: <Clock className="w-3.5 h-3.5" />,

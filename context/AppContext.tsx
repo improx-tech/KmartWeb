@@ -362,13 +362,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setStoreDistanceKm(finalDist);
         setIsDeliverable(finalDeliverable);
 
-        // Update full products list and categories
-        if (dbProducts && dbProducts.length > 0) {
+        // If the DB-verified nearest store differs from the initial store, fetch its products & slots
+        if (finalStore.id !== initialStore.id) {
+          const [storeProducts, storeSlots] = await Promise.all([
+            productService.fetchDbProducts(finalStore.id, supabase),
+            deliveryService.getAvailableSlots(finalStore.id),
+          ]);
+          setProducts(storeProducts ?? []);
+          if (storeSlots && storeSlots.length > 0) {
+            setDeliverySlots(storeSlots);
+            setSelectedSlot(storeSlots.find((s) => s.isAvailable) || storeSlots[0]);
+          }
+        } else if (dbProducts) {
           setProducts(dbProducts);
         }
         setCategories(dbCategories ?? []);
 
-        if (slots && slots.length > 0) {
+        if (finalStore.id === initialStore.id && slots && slots.length > 0) {
           setDeliverySlots(slots);
           const firstAvailable = slots.find((s) => s.isAvailable) || slots[0];
           setSelectedSlot(firstAvailable);
@@ -818,7 +828,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // ----------------------------------------------------
   // 7. Address Management (DB for logged in + localStorage)
   // ----------------------------------------------------
-  const handleSetSelectedAddress = (addr: Address | null) => {
+  const handleSetSelectedAddress = useCallback((addr: Address | null) => {
     setSelectedAddress(addr);
     try {
       if (addr) {
@@ -826,15 +836,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (addr.latitude && addr.longitude) {
           const nearest = findNearestStore(stores, addr.latitude, addr.longitude);
           if (nearest) {
+            const storeChanged = nearest.store.id !== activeStore?.id;
             setActiveStore(nearest.store);
             setStoreDistanceKm(nearest.distanceKm);
             setIsDeliverable(nearest.isWithinRadius);
 
-            // If more than 5km from nearest store, automatically switch orderType to PICKUP
+            // Automatically sync orderType based on 5km radius
             if (!nearest.isWithinRadius || nearest.distanceKm > 5) {
               setOrderType('PICKUP');
+            } else {
+              setOrderType('DELIVERY');
             }
 
+            // Refresh delivery slots for the matched store
             deliveryService.getAvailableSlots(nearest.store.id).then((slots) => {
               if (slots && slots.length > 0) {
                 setDeliverySlots(slots);
@@ -845,13 +859,36 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                 });
               }
             });
+
+            // Reload products immediately if the assigned store changed (no page refresh needed)
+            if (storeChanged) {
+              const cached = productService.getCachedProducts(nearest.store.id);
+              if (cached && cached.length > 0) {
+                setProducts(cached);
+                setIsLoadingProducts(false);
+              } else {
+                setIsLoadingProducts(true);
+              }
+              productService
+                .fetchDbProducts(nearest.store.id, supabase, (batch) => {
+                  setProducts(batch);
+                  setIsLoadingProducts(false);
+                })
+                .then((all) => {
+                  setProducts(all);
+                  setIsLoadingProducts(false);
+                })
+                .catch(() => {
+                  setIsLoadingProducts(false);
+                });
+            }
           }
         }
       } else {
         localStorage.removeItem('kmart_selected_address');
       }
     } catch {}
-  };
+  }, [stores, activeStore?.id]);
 
   const addAddress = async (newAddr: Omit<Address, 'id'>): Promise<Address | null> => {
     let saved: Address | null = null;
@@ -919,7 +956,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       } catch {}
       if (selectedAddress?.id === addressId) {
         const fallback = next.find(a => a.isDefault) || next[0] || null;
-        setSelectedAddress(fallback);
+        handleSetSelectedAddress(fallback);
       }
       return next;
     });
@@ -939,7 +976,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       } catch {}
       const target = next.find(a => a.id === addressId);
       if (target) {
-        setSelectedAddress(target);
+        handleSetSelectedAddress(target);
       }
       return next;
     });

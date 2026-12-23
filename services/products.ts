@@ -383,32 +383,39 @@ export const productService = {
       const { data: firstBatch, error: firstErr } = await buildInventoryQuery(0, 1000);
 
       let allRows: any[] = [];
-      if (!firstErr && firstBatch && firstBatch.length > 0) {
-        allRows.push(...firstBatch);
-        const initialMapped = mapInventoryRowsToProducts(allRows);
+      if (!firstErr && firstBatch) {
+        if (firstBatch.length > 0) {
+          allRows.push(...firstBatch);
+          const initialMapped = mapInventoryRowsToProducts(allRows);
 
-        // Immediately notify UI so products render instantly
-        if (onInitialBatch && initialMapped.length > 0) {
-          onInitialBatch(initialMapped);
-        }
+          // Immediately notify UI so products render instantly
+          if (onInitialBatch && initialMapped.length > 0) {
+            onInitialBatch(initialMapped);
+          }
 
-        // ── Step 2: Fetch remaining chunks concurrently via Promise.all ──
-        if (firstBatch.length === 1000) {
-          const remainingOffsets = [1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000];
-          const remainingResults = await Promise.all(
-            remainingOffsets.map((offset) => buildInventoryQuery(offset, 1000))
-          );
+          // ── Step 2: Fetch remaining chunks concurrently via Promise.all ──
+          if (firstBatch.length === 1000) {
+            const remainingOffsets = [1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000];
+            const remainingResults = await Promise.all(
+              remainingOffsets.map((offset) => buildInventoryQuery(offset, 1000))
+            );
 
-          for (const res of remainingResults) {
-            if (res.data && res.data.length > 0) {
-              allRows.push(...res.data);
+            for (const res of remainingResults) {
+              if (res.data && res.data.length > 0) {
+                allRows.push(...res.data);
+              }
             }
           }
+
+          const fullMapped = mapInventoryRowsToProducts(allRows);
+          setCachedProducts(cacheKey, fullMapped);
+          return fullMapped;
         }
 
-        const fullMapped = mapInventoryRowsToProducts(allRows);
-        setCachedProducts(cacheKey, fullMapped);
-        return fullMapped;
+        // If a specific store was requested and has 0 matching inventory rows, return empty
+        if (storeId) {
+          return [];
+        }
       }
 
       // Fallback query if no inventory rows found

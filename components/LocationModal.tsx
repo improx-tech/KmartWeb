@@ -51,6 +51,7 @@ export const LocationModal: React.FC = () => {
   const [mapDistanceKm, setMapDistanceKm] = useState<number | null>(null);
   const [mapIsDeliverable, setMapIsDeliverable] = useState<boolean>(true);
   const [isGeocoding, setIsGeocoding] = useState<boolean>(false);
+  const [formError, setFormError] = useState<string | null>(null);
   const isMapSelectingRef = useRef<boolean>(false);
 
   // Debounced forward geocoding: when user types address manually, locate it on the map
@@ -156,20 +157,44 @@ export const LocationModal: React.FC = () => {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!line1 || !phone) {
-      alert('Please fill Address line and Phone number');
+    setFormError(null);
+
+    const cleanName = fullName.trim();
+    const cleanPhoneDigits = phone.replace(/\D/g, '').slice(-10);
+    const cleanLine1 = line1.trim();
+    const cleanCity = city.trim();
+    const cleanPincode = pincode.replace(/\D/g, '');
+
+    if (cleanName.length < 2 || !/^[A-Za-z\s]+$/.test(cleanName)) {
+      setFormError('Full name must be at least 2 characters and contain only letters.');
+      return;
+    }
+    if (!/^\d{10}$/.test(cleanPhoneDigits)) {
+      setFormError('Please enter a valid 10-digit mobile number.');
+      return;
+    }
+    if (cleanLine1.length < 4) {
+      setFormError('House / Flat / Building address must be at least 4 characters.');
+      return;
+    }
+    if (cleanCity.length < 2) {
+      setFormError('Please enter a valid city name.');
+      return;
+    }
+    if (!/^\d{6}$/.test(cleanPincode)) {
+      setFormError('Please enter a valid 6-digit pincode.');
       return;
     }
 
     await addAddress({
       label: addressType,
-      fullName: fullName || user.name || 'Customer',
-      phone: phone || user.phone || '9876543210',
-      line1,
-      line2: line2 || undefined,
-      city,
-      state,
-      pincode,
+      fullName: cleanName,
+      phone: `+91${cleanPhoneDigits}`,
+      line1: cleanLine1,
+      line2: line2.trim() || undefined,
+      city: cleanCity,
+      state: state.trim(),
+      pincode: cleanPincode,
       latitude: latitude || 18.5204,
       longitude: longitude || 73.8567,
       isDefault: addresses.length === 0 || isDefault,
@@ -409,8 +434,11 @@ export const LocationModal: React.FC = () => {
                 <input
                   type="text"
                   required
+                  minLength={2}
+                  maxLength={80}
+                  pattern="[A-Za-z\s]{2,80}"
                   value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
+                  onChange={(e) => setFullName(e.target.value.replace(/[^a-zA-Z\s]/g, ''))}
                   placeholder="Full name"
                   className="w-full px-3 py-2 text-xs bg-white rounded-lg border border-gray-300 focus:outline-none focus:border-[#E11A22]"
                 />
@@ -420,9 +448,11 @@ export const LocationModal: React.FC = () => {
                 <input
                   type="tel"
                   required
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="Phone"
+                  maxLength={10}
+                  pattern="[0-9]{10}"
+                  value={phone.replace(/\D/g, '').slice(-10)}
+                  onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                  placeholder="10-digit number"
                   className="w-full px-3 py-2 text-xs bg-white rounded-lg border border-gray-300 focus:outline-none focus:border-[#E11A22]"
                 />
               </div>
@@ -435,6 +465,8 @@ export const LocationModal: React.FC = () => {
               <input
                 type="text"
                 required
+                minLength={4}
+                maxLength={160}
                 value={line1}
                 onChange={(e) => setLine1(e.target.value)}
                 placeholder="e.g. Flat 302, Royal Palms or Road Name"
@@ -448,6 +480,7 @@ export const LocationModal: React.FC = () => {
               </label>
               <input
                 type="text"
+                maxLength={120}
                 value={line2}
                 onChange={(e) => setLine2(e.target.value)}
                 placeholder="e.g. Baner Road, Shivajinagar"
@@ -461,6 +494,8 @@ export const LocationModal: React.FC = () => {
                 <input
                   type="text"
                   required
+                  minLength={2}
+                  maxLength={60}
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
                   placeholder="City"
@@ -472,14 +507,24 @@ export const LocationModal: React.FC = () => {
                 <label className="block text-[11px] font-bold text-gray-700 mb-1">Pincode *</label>
                 <input
                   type="text"
+                  inputMode="numeric"
                   required
+                  maxLength={6}
+                  pattern="[0-9]{6}"
                   value={pincode}
-                  onChange={(e) => setPincode(e.target.value)}
-                  placeholder="411001"
+                  onChange={(e) => setPincode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="413102"
                   className="w-full px-3 py-2 text-xs bg-white rounded-lg border border-gray-300 focus:outline-none focus:border-[#E11A22]"
                 />
               </div>
             </div>
+
+            {formError && (
+              <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 font-semibold flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{formError}</span>
+              </div>
+            )}
 
             <button
               type="submit"

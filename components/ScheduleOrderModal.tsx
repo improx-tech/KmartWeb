@@ -132,7 +132,7 @@ export const ScheduleOrderModal: React.FC<ScheduleOrderModalProps> = ({
                   Schedule Delivery
                 </h2>
                 <span className="text-[10px] font-extrabold uppercase bg-red-100 text-[#E11A22] px-2 py-0.5 rounded-full">
-                  Up to 10 Days
+                  Next 2 Days
                 </span>
               </div>
               <p className="text-xs text-gray-500 mt-0.5">
@@ -154,16 +154,16 @@ export const ScheduleOrderModal: React.FC<ScheduleOrderModalProps> = ({
           {isLoading ? (
             <div className="py-16 text-center space-y-3">
               <div className="w-10 h-10 border-3 border-[#E11A22] border-t-transparent rounded-full animate-spin mx-auto" />
-              <p className="text-xs text-gray-500 font-medium">Loading 10-day delivery calendar...</p>
+              <p className="text-xs text-gray-500 font-medium">Loading 2-day delivery calendar...</p>
             </div>
           ) : (
             <>
-              {/* SECTION 1: 10-DAY DATE STRIP */}
+              {/* SECTION 1: 2-DAY DATE STRIP */}
               <div>
                 <div className="flex items-center justify-between mb-2.5">
                   <label className="text-xs font-bold text-gray-800 uppercase tracking-wider flex items-center gap-1.5">
                     <Calendar className="w-3.5 h-3.5 text-[#E11A22]" />
-                    <span>Select Date (Next 10 Days)</span>
+                    <span>Select Date (Today &amp; Tomorrow)</span>
                   </label>
                   <span className="text-[11px] font-semibold text-gray-500">
                     {activeDay?.dayLabel}

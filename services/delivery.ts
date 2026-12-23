@@ -118,11 +118,12 @@ export const deliveryService = {
     const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
 
     try {
-      // 1. Try fetching real slots for today and future
+      // 1. Try fetching real slots for today and tomorrow (2 days)
       let query = supabase
         .from('delivery_slots')
         .select('*')
         .gte('slot_date', today)
+        .lte('slot_date', tomorrow)
         .order('slot_date', { ascending: true })
         .order('start_time', { ascending: true });
 
@@ -271,13 +272,13 @@ export const deliveryService = {
   },
 
   /**
-   * Generates a full 10-day delivery schedule (maximum 10 days limit: Day 0 to Day 9).
+   * Generates a 2-day delivery schedule (Day 0: Today, Day 1: Tomorrow).
    * For each day, queries the real database slots matching that date so each day's
    * slots carry the real DB slot UUID for checkout.
    */
   async get10DaySchedule(storeId?: string): Promise<ScheduleDayOption[]> {
     const days: ScheduleDayOption[] = [];
-    const MAX_DAYS = 10;
+    const MAX_DAYS = 2;
     const now = new Date();
     const today = now.toISOString().split('T')[0];
 

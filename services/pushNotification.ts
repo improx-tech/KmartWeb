@@ -83,10 +83,6 @@ const dispatchInAppNotification = (payload: PushNotificationPayload & { status?:
 
 export const sendPushNotification = async (payload: PushNotificationPayload & { status?: string; orderId?: string; orderNumber?: string }): Promise<boolean> => {
   if (!isPushSupported()) return false;
-
-  // ── Always fire in-app toast regardless of browser permission ──
-  dispatchInAppNotification(payload);
-
   if (Notification.permission !== 'granted') return false;
 
   const options: NotificationOptions & { [key: string]: any } = {
@@ -104,27 +100,32 @@ export const sendPushNotification = async (payload: PushNotificationPayload & { 
   };
 
   try {
-    // Try sending through active service worker first
-    const registration = await navigator.serviceWorker.ready;
+    // Try sending through active service worker first (with 1.5s timeout so it never hangs)
+    const registration = await Promise.race<ServiceWorkerRegistration | null>([
+      navigator.serviceWorker.ready,
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500)),
+    ]);
     if (registration && registration.showNotification) {
       await registration.showNotification(payload.title, options);
       return true;
     }
   } catch {
-    // Fallback to standard Notification API if service worker is not yet ready
-    try {
-      const notification = new Notification(payload.title, options);
-      notification.onclick = () => {
-        window.focus();
-        if (payload.url) {
-          window.location.href = payload.url;
-        }
-        notification.close();
-      };
-      return true;
-    } catch (e) {
-      console.error('Direct notification dispatch error:', e);
-    }
+    // Fall through to standard Notification API
+  }
+
+  // Fallback to standard browser Notification API
+  try {
+    const notification = new Notification(payload.title, options);
+    notification.onclick = () => {
+      window.focus();
+      if (payload.url) {
+        window.location.href = payload.url;
+      }
+      notification.close();
+    };
+    return true;
+  } catch (e) {
+    console.error('Direct notification dispatch error:', e);
   }
 
   return false;
@@ -226,31 +227,83 @@ export const sendDeliveryUpdateNotification = async (
   orderOrId: string | OrderNotificationTarget,
   statusText: string
 ) => {
-  const { orderId, orderNumber, invoiceNumber } = resolveOrderInvoiceDetails(orderOrId);
+  const { orderId, orderNumber } = resolveOrderInvoiceDetails(orderOrId);
 
-  // Extract a clean status keyword from the statusText for icon purposes
-  const rawStatus = statusText.toUpperCase().replace(/STATUS UPDATED TO\s*/i, '').trim();
+  // Normalize status text (handles both "OUT_FOR_DELIVERY" and "Out for Delivery")
+  const rawStatus = statusText
+    .toUpperCase()
+    .replace(/STATUS UPDATED TO\s*/i, '')
+    .trim()
+    .replace(/[\s-]+/g, '_');
 
   const STATUS_MESSAGES: Record<string, string> = {
-    'PACKED':             '📦 Your order is packed and ready!',
-    'OUT_FOR_DELIVERY':   '🚚 Your order is out for delivery!',
-    'DELIVERED':          '✅ Your order has been delivered. Enjoy!',
-    'PICKED_UP':          '✅ Order collected successfully!',
-    'PREPARING':          '👨‍🍳 Your order is being prepared.',
-    'CONFIRMED':          '✔️ Your order is confirmed by K-Mart.',
-    'READY_FOR_PICKUP':   '🏪 Your order is ready for store pickup.',
-    'DELIVERY_ASSIGNED':  '🛵 A delivery partner has been assigned.',
+    'CREATED':           '🛒 Your order has been placed!',
+    'PLACED':            '🛒 Your order has been placed!',
+    'ORDER_CONFIRMED':   '✔️ Your order is confirmed by K-Mart.',
+    'CONFIRMED':         '✔️ Your order is confirmed by K-Mart.',
+    'PREPARING':         '👨‍🍳 Your order is being prepared.',
+    'PACKED':            '📦 Your order is packed and ready!',
+    'READY_FOR_PICKUP':  '🏪 Your order is ready for store pickup.',
+    'DELIVERY_ASSIGNED': '🛵 A delivery partner has been assigned.',
+    'OUT_FOR_DELIVERY':  '🚚 Your order is out for delivery!',
+    'DELIVERED':         '✅ Your order has been delivered. Enjoy!',
+    'PICKED_UP':         '✅ Order collected successfully!',
+    'CANCELLED':         '❌ Your order has been cancelled.',
+    'FAILED':            '⚠️ Order could not be processed.',
+    'REFUND_PENDING':    '⏳ Your refund is being processed.',
+    'REFUNDED':          '💸 Your refund has been completed.',
   };
 
   const friendlyMsg = STATUS_MESSAGES[rawStatus] || `Status: ${rawStatus.replace(/_/g, ' ')}`;
 
+  const isNegative = rawStatus === 'CANCELLED' || rawStatus === 'FAILED';
+
   return sendPushNotification({
-    title: '📲 Order Update — K-Mart',
+    title: isNegative ? '⚠️ Order Alert — K-Mart' : '📲 Delivery & Order Update — K-Mart',
     body: `Order #${orderNumber}: ${friendlyMsg}`,
     icon: '/logo.png',
     url: orderId ? `/orders/${orderId}` : '/profile',
-    tag: `delivery-${orderId || orderNumber}`,
+    tag: `delivery-${orderId || orderNumber}-${rawStatus}`,
     status: rawStatus,
+    orderId,
+    orderNumber,
+  });
+};
+
+export const sendPaymentSuccessNotification = async (
+  orderOrId: string | OrderNotificationTarget,
+  totalAmount?: number,
+  paymentId?: string
+) => {
+  const { orderId, orderNumber, totalAmount: targetAmount } =
+    resolveOrderInvoiceDetails(orderOrId);
+  const resolvedTotal = targetAmount !== undefined ? targetAmount : totalAmount;
+
+  return sendPushNotification({
+    title: '💳 Payment Successful! — K-Mart',
+    body: `Payment${resolvedTotal ? ` of ₹${resolvedTotal.toLocaleString('en-IN')}` : ''} received for Order #${orderNumber}${paymentId ? ` (Ref: ${paymentId})` : ''}.`,
+    icon: '/logo.png',
+    url: orderId ? `/orders/${orderId}` : '/profile',
+    tag: `payment-success-${orderId || orderNumber}`,
+    status: 'PAYMENT_SUCCESS',
+    orderId,
+    orderNumber,
+  });
+};
+
+export const sendPaymentFailedNotification = async (
+  orderOrId: string | OrderNotificationTarget,
+  reason?: string
+) => {
+  const { orderId, orderNumber } = resolveOrderInvoiceDetails(orderOrId);
+
+  return sendPushNotification({
+    title: '❌ Payment Failed — K-Mart',
+    body: `Payment for Order #${orderNumber} failed${reason ? `: ${reason}` : '. Please try again or choose Cash on Delivery.'}`,
+    icon: '/logo.png',
+    url: orderId ? `/orders/${orderId}` : '/?open=checkout',
+    tag: `payment-failed-${orderId || orderNumber}`,
+    status: 'PAYMENT_FAILED',
     orderId,
     orderNumber,
   });
