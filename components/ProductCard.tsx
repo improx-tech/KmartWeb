@@ -56,7 +56,7 @@ const ProductCardComponent: React.FC<ProductCardProps> = ({ product }) => {
       {/* Product Image Clickable Link with smooth blur-up transition */}
       <Link
         href={`/product/${product.id}`}
-        className="w-full aspect-square relative flex items-center justify-center mb-2 cursor-pointer bg-[#F8F9FA] rounded-xl overflow-hidden group"
+        className="w-full aspect-square relative flex items-center justify-center mb-2 cursor-pointer bg-white rounded-xl overflow-hidden group p-2"
       >
         {imgSrc ? (
           <>
@@ -71,9 +71,7 @@ const ProductCardComponent: React.FC<ProductCardProps> = ({ product }) => {
               quality={70}
               unoptimized={imgSrc.includes('cdn.shopify.com')}
               decoding="async"
-              className={`object-cover transform group-hover:scale-105 transition-opacity duration-150 ease-out z-1 ${
-                isImageLoaded ? 'opacity-100' : 'opacity-0'
-              }`}
+              className="object-contain p-1.5 transform group-hover:scale-105 transition-transform duration-150 ease-out z-10"
               loading="lazy"
               onLoad={() => setIsImageLoaded(true)}
               onError={() => {
@@ -155,7 +153,8 @@ const ProductCardComponent: React.FC<ProductCardProps> = ({ product }) => {
             <span className="px-2">{quantity}</span>
             <button
               onClick={() => updateQuantity(product.id, quantity + 1)}
-              className="px-3 py-1.5 hover:bg-[#c8141b] transition-colors cursor-pointer"
+              disabled={quantity >= (product.maxPurchaseUnits || 24)}
+              className="px-3 py-1.5 hover:bg-[#c8141b] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
               aria-label="Increase quantity"
             >
               <Plus className="w-3.5 h-3.5" />

@@ -4,8 +4,10 @@ import React from 'react';
 import Link from 'next/link';
 import { Logo } from './Logo';
 import { Phone } from 'lucide-react';
+import { useApp } from '../context/AppContext';
 
 export const Footer: React.FC = () => {
+  const { stores } = useApp();
   return (
     <footer className="bg-[#07182E] text-gray-300 mt-12 border-t-2 border-[#E11A22] text-left">
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-16">
@@ -89,11 +91,22 @@ export const Footer: React.FC = () => {
               Store &amp; Contact
             </h4>
             
-            <div className="text-xs text-gray-400 space-y-1">
-              <p className="font-bold text-gray-200">K MART Baramati</p>
-              <p className="text-[11px] leading-relaxed">
-                Baramati - Nira Rd, Yashwant Nagar, Kasba, Baramati, Maharashtra 413102
-              </p>
+            <div className="space-y-3">
+              {stores.length > 0 ? (
+                stores.map((store) => (
+                  <div key={store.id} className="text-xs text-gray-400 space-y-0.5">
+                    <p className="font-bold text-gray-200">{store.name}</p>
+                    <p className="text-[11px] leading-relaxed">{store.address}</p>
+                  </div>
+                ))
+              ) : (
+                <div className="text-xs text-gray-400 space-y-0.5">
+                  <p className="font-bold text-gray-200">K MART Baramati</p>
+                  <p className="text-[11px] leading-relaxed">
+                    Baramati - Nira Rd, Yashwant Nagar, Kasba, Baramati, Maharashtra 413102
+                  </p>
+                </div>
+              )}
             </div>
 
             <div className="pt-2 text-xs space-y-1">

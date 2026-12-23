@@ -80,16 +80,15 @@ const memoryCache: { [storeId: string]: { timestamp: number; data: Product[] } }
 
 export function getCachedProducts(storeId?: string): Product[] | null {
   const key = storeId || 'default';
-  // Require full catalog (> 1000 items) to prevent serving old single-chunk cache
-  if (memoryCache[key] && Date.now() - memoryCache[key].timestamp < CACHE_TTL_MS && memoryCache[key].data.length > 1000) {
+  if (memoryCache[key] && Date.now() - memoryCache[key].timestamp < CACHE_TTL_MS && memoryCache[key].data.length > 0) {
     return memoryCache[key].data;
   }
   if (typeof window !== 'undefined') {
     try {
-      const raw = sessionStorage.getItem(`kmart_cached_prods_v2_${key}`);
+      const raw = sessionStorage.getItem(`kmart_cached_prods_v4_${key}`);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Date.now() - parsed.timestamp < CACHE_TTL_MS && Array.isArray(parsed.data) && parsed.data.length > 1000) {
+        if (Date.now() - parsed.timestamp < CACHE_TTL_MS && Array.isArray(parsed.data) && parsed.data.length > 0) {
           memoryCache[key] = parsed;
           return parsed.data;
         }
@@ -105,7 +104,7 @@ export function setCachedProducts(storeId: string | undefined, data: Product[]) 
   memoryCache[key] = entry;
   if (typeof window !== 'undefined') {
     try {
-      sessionStorage.setItem(`kmart_cached_prods_v2_${key}`, JSON.stringify(entry));
+      sessionStorage.setItem(`kmart_cached_prods_v4_${key}`, JSON.stringify(entry));
     } catch {}
   }
 }
@@ -115,7 +114,7 @@ export function clearProductCache(storeId?: string) {
     delete memoryCache[storeId];
     if (typeof window !== 'undefined') {
       try {
-        sessionStorage.removeItem(`kmart_cached_prods_v2_${storeId}`);
+        sessionStorage.removeItem(`kmart_cached_prods_v4_${storeId}`);
       } catch {}
     }
   } else {
@@ -298,7 +297,9 @@ function mapInventoryRowsToProducts(allInventoryRows: any[]): Product[] {
 
   productMap.forEach(({ p, stockQty }) => {
     if (stockQty < 5) return;
-    mapped.push(mapDbProductToProduct(p, stockQty));
+    const product = mapDbProductToProduct(p, stockQty);
+    if (!product.image) return;
+    mapped.push(product);
   });
 
   return sortProductsByPopularity(mapped);
@@ -368,6 +369,8 @@ export const productService = {
           `)
           .gte('stock_quantity', 5)
           .eq('products.active', true)
+          .not('products.image_url', 'is', null)
+          .neq('products.image_url', '')
           .range(offset, offset + limit - 1);
 
         if (storeId) {

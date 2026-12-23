@@ -45,13 +45,17 @@ export async function GET(request: NextRequest) {
           .neq('id', productId || '')
           .limit(limit);
 
-        const mapped = (fallbackData || []).map((row: any) => mapDbProductToProduct(row, 50));
+        const mapped = (fallbackData || [])
+          .map((row: any) => mapDbProductToProduct(row, 50))
+          .filter((p) => Boolean(p.image));
         return NextResponse.json({ success: true, products: mapped });
       }
       return NextResponse.json({ success: true, products: [] });
     }
 
-    const mapped = data.map((row: any) => mapDbProductToProduct(row, 50));
+    const mapped = data
+      .map((row: any) => mapDbProductToProduct(row, 50))
+      .filter((p) => Boolean(p.image));
     return NextResponse.json(
       { success: true, products: mapped },
       {

@@ -727,20 +727,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // 6. Cart Actions (Syncs to DB if customer logged in)
   // ----------------------------------------------------
   const addToCart = useCallback((product: Product, quantity = 1, options?: { skipRelated?: boolean }) => {
+    const maxUnits = product.maxPurchaseUnits ?? 24;
     setCart(prev => {
       const existing = prev.find(item => item.product.id === product.id);
+      const currentQty = existing ? existing.quantity : 0;
+      const clampedQty = Math.min(currentQty + quantity, maxUnits);
       let nextCart: CartItem[];
       if (existing) {
         nextCart = prev.map(item =>
-          item.product.id === product.id ? { ...item, quantity: item.quantity + quantity } : item
+          item.product.id === product.id ? { ...item, quantity: clampedQty } : item
         );
       } else {
-        nextCart = [...prev, { product, quantity }];
+        nextCart = [...prev, { product, quantity: clampedQty }];
       }
 
       if (dbCartId) {
-        const targetQty = existing ? existing.quantity + quantity : quantity;
-        cartService.upsertCartItem(dbCartId, product.id, targetQty);
+        cartService.upsertCartItem(dbCartId, product.id, clampedQty);
       }
 
       return nextCart;
@@ -783,13 +785,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       removeFromCart(productId);
       return;
     }
-    setCart(prev => prev.map(item =>
-      item.product.id === productId ? { ...item, quantity } : item
-    ));
-
-    if (dbCartId) {
-      cartService.upsertCartItem(dbCartId, productId, quantity);
-    }
+    setCart(prev => prev.map(item => {
+      if (item.product.id !== productId) return item;
+      const maxUnits = item.product.maxPurchaseUnits ?? 24;
+      const clampedQty = Math.min(quantity, maxUnits);
+      if (dbCartId) {
+        cartService.upsertCartItem(dbCartId, productId, clampedQty);
+      }
+      return { ...item, quantity: clampedQty };
+    }));
   }, [dbCartId, removeFromCart]);
 
   const clearCart = useCallback(() => {

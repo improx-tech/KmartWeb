@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo, useRef, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
-import { ChevronRight, ChevronDown, Plus, Minus, X, Loader2, ArrowUp } from "lucide-react";
+import { ChevronRight, ChevronDown, Plus, Minus, X, Loader2, ArrowUp, Package } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { Product } from "@/types";
 import { ProductCardSkeleton } from "@/components/ProductCardSkeleton";
@@ -41,24 +41,29 @@ function CategoryItemCardComponent({
         {/* Product Image with smooth blur-up */}
         <Link
           href={`/product/${product.id}`}
-          className="w-full aspect-square relative flex items-center justify-center mb-2 bg-[#F8F9FA] rounded-xl overflow-hidden block cursor-pointer"
+          className="w-full aspect-square relative flex items-center justify-center mb-2 bg-white rounded-xl overflow-hidden cursor-pointer p-2"
         >
-          {!isImageLoaded && (
-            <div className="absolute inset-0 animate-shimmer bg-gray-100 z-0" />
+          {imgSrc ? (
+            <>
+              {!isImageLoaded && (
+                <div className="absolute inset-0 animate-shimmer bg-gray-100 z-0" />
+              )}
+              <img
+                src={imgSrc}
+                alt={product.name}
+                className="w-full h-full object-contain transform group-hover:scale-105 transition-transform duration-150 ease-out relative z-10"
+                loading="lazy"
+                decoding="async"
+                onLoad={() => setIsImageLoaded(true)}
+                onError={() => {
+                  setImgSrc('');
+                  setIsImageLoaded(true);
+                }}
+              />
+            </>
+          ) : (
+            <Package className="w-10 h-10 text-gray-300" />
           )}
-          <img
-            src={imgSrc}
-            alt={product.name}
-            className={`w-full h-full object-cover transform group-hover:scale-105 transition-all duration-500 ease-out z-1 ${
-              isImageLoaded ? 'opacity-100 scale-100' : 'opacity-0 scale-95'
-            }`}
-            loading="lazy"
-            onLoad={() => setIsImageLoaded(true)}
-            onError={() => {
-              setImgSrc('https://images.unsplash.com/photo-1604719312566-8912e9227c6a?auto=format&fit=crop&w=600&q=80');
-              setIsImageLoaded(true);
-            }}
-          />
         </Link>
 
         {/* Store Tag */}
@@ -133,7 +138,8 @@ function CategoryItemCardComponent({
             <button
               type="button"
               onClick={() => updateQuantity(product.id, quantity + 1)}
-              className="px-3 py-1.5 hover:bg-[#c8141b] transition-colors cursor-pointer"
+              disabled={quantity >= (product.maxPurchaseUnits || 24)}
+              className="px-3 py-1.5 hover:bg-[#c8141b] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
               aria-label="Increase quantity"
             >
               <Plus className="w-3.5 h-3.5" />
@@ -150,7 +156,7 @@ const CategoryItemCard = React.memo(CategoryItemCardComponent);
 function CategoriesContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const urlCat = searchParams.get("cat") || searchParams.get("category") || "personal-care";
+  const urlCat = searchParams.get("cat") || searchParams.get("category") || "all";
   
   const { products, categories, isLoadingProducts, cart, addToCart, updateQuantity } = useApp();
   const [activeCategorySlug, setActiveCategorySlug] = useState<string>(urlCat);

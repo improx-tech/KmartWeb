@@ -47,7 +47,9 @@ function mapInventoryRowsToProducts(allInventoryRows: any[], salesMap: Map<strin
   const mapped: any[] = [];
   productMap.forEach(({ p, stockQty }) => {
     if (stockQty < 5) return;
-    mapped.push(mapDbProductToProduct(p, stockQty, salesMap.get(p.id) || 0));
+    const product = mapDbProductToProduct(p, stockQty, salesMap.get(p.id) || 0);
+    if (!product.image) return;
+    mapped.push(product);
   });
 
   return sortProductsByPopularity(mapped);
@@ -89,6 +91,8 @@ export async function GET(request: NextRequest) {
           `)
           .gte('stock_quantity', 5)
           .eq('products.active', true)
+          .not('products.image_url', 'is', null)
+          .neq('products.image_url', '')
           .range(offset, offset + chunkSize - 1);
 
         if (storeId) {
@@ -157,6 +161,8 @@ export async function GET(request: NextRequest) {
       `)
       .gte('stock_quantity', 5)
       .eq('products.active', true)
+      .not('products.image_url', 'is', null)
+      .neq('products.image_url', '')
       .range(offset, offset + limit - 1);
 
     if (storeId) {

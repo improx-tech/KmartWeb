@@ -47,16 +47,35 @@ export async function middleware(request: NextRequest) {
     },
   });
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
   const isAuthRoute =
     pathname === '/login' ||
     pathname.startsWith('/login/') ||
     pathname === '/otp' ||
     pathname.startsWith('/otp/') ||
     (pathname.startsWith('/auth/') && pathname !== '/auth/callback');
+
+  const isProtectedRoute =
+    pathname.startsWith('/profile') ||
+    pathname.startsWith('/account');
+
+  const hasAuthCookie = request.cookies
+    .getAll()
+    .some((c) => c.name.startsWith('sb-') && c.name.includes('auth-token'));
+
+  // Fast path: skip remote Supabase getUser() round-trip for public pages when no auth cookie is present
+  if (!hasAuthCookie && !isProtectedRoute) {
+    return NextResponse.next();
+  }
+
+  // Only call remote getUser() when on auth/protected routes; otherwise use fast local getSession()
+  let user = null;
+  if (isAuthRoute || isProtectedRoute) {
+    const { data } = await supabase.auth.getUser();
+    user = data.user;
+  } else {
+    const { data } = await supabase.auth.getSession();
+    user = data.session?.user ?? null;
+  }
 
   // If user is already authenticated and visits /login or /otp, redirect to home page
   if (user && isAuthRoute) {
@@ -67,10 +86,6 @@ export async function middleware(request: NextRequest) {
     });
     return redirectResponse;
   }
-
-  const isProtectedRoute =
-    pathname.startsWith('/profile') ||
-    pathname.startsWith('/account');
 
   if (!user && isProtectedRoute) {
     const authUrl = new URL('/?open=auth', request.url);

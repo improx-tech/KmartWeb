@@ -31,7 +31,7 @@ function SuggestedItemCard({
       className="bg-white rounded-xl border border-gray-200/90 hover:border-gray-300 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between p-3 group relative animate-fadeInSmooth"
     >
       {/* Product Image with smooth blur-up */}
-      <div className="w-full aspect-square relative flex items-center justify-center mb-2 bg-[#F8F9FA] rounded-xl overflow-hidden">
+      <div className="w-full aspect-square relative flex items-center justify-center mb-2 bg-white rounded-xl overflow-hidden p-2">
         {imgSrc ? (
           <>
             {!isImageLoaded && (
@@ -40,9 +40,7 @@ function SuggestedItemCard({
             <img
               src={imgSrc}
               alt={product.name}
-              className={`w-full h-full object-cover transform group-hover:scale-105 transition-all duration-500 ease-out z-1 ${
-                isImageLoaded ? 'opacity-100 scale-100' : 'opacity-0 scale-95'
-              }`}
+              className="w-full h-full object-contain transform group-hover:scale-105 transition-transform duration-150 ease-out relative z-10"
               loading="lazy"
               onLoad={() => setIsImageLoaded(true)}
               onError={() => {

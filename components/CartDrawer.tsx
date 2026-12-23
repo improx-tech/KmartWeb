@@ -141,12 +141,12 @@ export const CartDrawer: React.FC = () => {
                     key={product.id}
                     className="p-3 bg-white rounded-xl border border-gray-200/90 shadow-2xs flex items-center justify-between gap-3"
                   >
-                    <div className="w-14 h-14 shrink-0 aspect-square rounded-xl bg-[#F8F9FA] border border-gray-200/80 overflow-hidden flex items-center justify-center">
+                    <div className="w-14 h-14 shrink-0 aspect-square rounded-xl bg-white border border-gray-200/80 overflow-hidden flex items-center justify-center p-1">
                       {product.image ? (
                         <img
                           src={product.image}
                           alt={product.name}
-                          className="w-full h-full object-cover"
+                          className="w-full h-full object-contain"
                         />
                       ) : (
                         <Package className="w-6 h-6 text-gray-300" />

@@ -1,7 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
-import Image from 'next/image';
+import React, { useMemo } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
@@ -13,7 +12,6 @@ interface StoreOffer {
   subtitle: string;
   ctaText: string;
   ctaCategory: string;
-  image: string;
 }
 
 const CATEGORY_DEFAULTS = [
@@ -23,8 +21,6 @@ const CATEGORY_DEFAULTS = [
     subtitle: 'Daily Hygiene Deals',
     ctaText: 'Shop Personal Care',
     fallbackDiscount: 74,
-    image:
-      'https://images.unsplash.com/photo-1556228720-195a672e8a03?auto=format&fit=crop&w=400&q=80',
   },
   {
     slug: 'groceries',
@@ -32,8 +28,6 @@ const CATEGORY_DEFAULTS = [
     subtitle: 'Save More Today',
     ctaText: 'Shop Staples',
     fallbackDiscount: 60,
-    image:
-      'https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=400&q=80',
   },
   {
     slug: 'snacks-and-beverages',
@@ -41,50 +35,8 @@ const CATEGORY_DEFAULTS = [
     subtitle: 'Special Offers',
     ctaText: 'Shop Snacks Deals',
     fallbackDiscount: 57,
-    image:
-      'https://images.unsplash.com/photo-1558961363-fa8fdf82db35?auto=format&fit=crop&w=400&q=80',
   },
 ];
-
-const OfferCardImage = React.memo<{
-  src: string;
-  alt: string;
-  discountBadge: string;
-}>(({ src, alt, discountBadge }) => {
-  const [imgSrc, setImgSrc] = useState(src);
-
-  React.useEffect(() => {
-    setImgSrc(src);
-  }, [src]);
-
-  return (
-    <div className="relative shrink-0 w-28 sm:w-32 h-28 sm:h-32 flex items-center justify-center">
-      {/* Circular Discount Badge */}
-      <span className="absolute top-0 right-0 z-20 bg-[#E11A22] text-white text-[11px] font-black px-2 py-1 rounded-full shadow-sm">
-        {discountBadge}
-      </span>
-
-      {/* Product Image */}
-      <div className="w-full h-full rounded-xl overflow-hidden flex items-center justify-center bg-white relative">
-        <Image
-          src={imgSrc}
-          alt={alt}
-          fill
-          sizes="(max-width: 640px) 112px, 128px"
-          className="object-cover transform group-hover:scale-105 transition-transform duration-300"
-          loading="lazy"
-          onError={() => {
-            setImgSrc(
-              'https://images.unsplash.com/photo-1604719312566-8912e9227c6a?auto=format&fit=crop&w=400&q=80'
-            );
-          }}
-        />
-      </div>
-    </div>
-  );
-});
-
-OfferCardImage.displayName = 'OfferCardImage';
 
 export const StoreOffersSection: React.FC = () => {
   const { products, activeStore, setSelectedCategory } = useApp();
@@ -101,7 +53,6 @@ export const StoreOffersSection: React.FC = () => {
     return CATEGORY_DEFAULTS.map((cat) => {
       const catSlugLower = cat.slug.toLowerCase();
       let maxDiscount = cat.fallbackDiscount;
-      let topProduct: (typeof products)[0] | null = null;
 
       for (let i = 0; i < (products || []).length; i++) {
         const p = products[i];
@@ -109,15 +60,8 @@ export const StoreOffersSection: React.FC = () => {
           if (p.discountPercent > 0 && p.originalPrice > p.price && p.discountPercent > maxDiscount) {
             maxDiscount = p.discountPercent;
           }
-          if (p.discountPercent > 0 && p.image) {
-            if (!topProduct || p.discountPercent > topProduct.discountPercent) {
-              topProduct = p;
-            }
-          }
         }
       }
-
-      const image = topProduct?.image || cat.image;
 
       return {
         id: cat.slug,
@@ -127,7 +71,6 @@ export const StoreOffersSection: React.FC = () => {
         subtitle: cat.subtitle,
         ctaText: cat.ctaText,
         ctaCategory: cat.slug,
-        image,
       };
     });
   }, [products, storeName]);
@@ -161,14 +104,20 @@ export const StoreOffersSection: React.FC = () => {
         {storeOffers.map((offer) => (
           <div
             key={offer.id}
-            className="h-full bg-white rounded-2xl border border-gray-200/90 p-5 flex items-center justify-between gap-4 shadow-2xs hover:shadow-sm transition-shadow relative overflow-hidden group"
+            className="h-full bg-white rounded-2xl border border-gray-200/90 p-5 flex flex-col justify-between gap-3 shadow-2xs hover:shadow-sm transition-shadow relative overflow-hidden group"
           >
-            {/* Left Content */}
-            <div className="flex-1 min-w-0 space-y-2 text-left z-10">
-              <span className="text-[11px] font-bold text-[#E11A22] uppercase tracking-wider block truncate">
+            {/* Top Row: Store Label + Discount Badge */}
+            <div className="flex items-center justify-between gap-2 z-10">
+              <span className="text-[11px] font-bold text-[#E11A22] uppercase tracking-wider truncate">
                 {offer.storeLabel}
               </span>
+              <span className="shrink-0 bg-[#E11A22] text-white text-[11px] font-black px-2.5 py-1 rounded-full shadow-sm">
+                {offer.discountBadge}
+              </span>
+            </div>
 
+            {/* Content */}
+            <div className="space-y-3 text-left z-10">
               <div>
                 <h3 className="text-base sm:text-lg font-bold text-gray-900 leading-snug">
                   {offer.title}
@@ -178,7 +127,7 @@ export const StoreOffersSection: React.FC = () => {
                 </h4>
               </div>
 
-              <div className="pt-1">
+              <div>
                 <button
                   type="button"
                   onClick={() => handleCta(offer.ctaCategory)}
@@ -189,13 +138,6 @@ export const StoreOffersSection: React.FC = () => {
                 </button>
               </div>
             </div>
-
-            {/* Right Product Image with circular discount badge */}
-            <OfferCardImage
-              src={offer.image}
-              alt={offer.title}
-              discountBadge={offer.discountBadge}
-            />
           </div>
         ))}
       </div>

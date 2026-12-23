@@ -37,7 +37,7 @@ const DealCardComponent: React.FC<DealCardProps> = ({ product, cartItem, addToCa
       {/* Product Image Link */}
       <Link
         href={`/product/${product.id}`}
-        className="w-full aspect-square relative flex items-center justify-center my-1 bg-[#F8F9FA] rounded-xl overflow-hidden group cursor-pointer"
+        className="w-full aspect-square relative flex items-center justify-center my-1 bg-white rounded-xl overflow-hidden group cursor-pointer p-2"
       >
         {imgSrc ? (
           <>
@@ -52,9 +52,7 @@ const DealCardComponent: React.FC<DealCardProps> = ({ product, cartItem, addToCa
               quality={70}
               unoptimized={imgSrc.includes('cdn.shopify.com')}
               decoding="async"
-              className={`object-cover transform group-hover:scale-105 transition-opacity duration-150 ease-out z-1 ${
-                isImageLoaded ? 'opacity-100' : 'opacity-0'
-              }`}
+              className="object-contain p-1.5 transform group-hover:scale-105 transition-transform duration-150 ease-out z-10"
               loading="lazy"
               onLoad={() => setIsImageLoaded(true)}
               onError={() => {
